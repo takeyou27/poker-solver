@@ -1,0 +1,6 @@
+# プロジェクトのツールチェーンを固定（再現性のためのベストプラクティス）。
+# SIMD(portable_simd) を使う最適化フェーズに入るまでは stable で進める。
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+profile = "default"

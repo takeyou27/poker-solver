@@ -1,0 +1,18 @@
+[package]
+name = "solver-cli"
+description = "Command-line entry point for the lightweight poker solver"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "solver"
+path = "src/main.rs"
+
+[dependencies]
+solver-core.workspace = true
+
+[lints]
+workspace = true

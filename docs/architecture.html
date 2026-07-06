@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>poker-solver — アーキテクチャと進捗</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --txt:#e7e9ee; --mut:#9aa3b2; --acc:#5db0ff; --ok:#46d39a; --warn:#f5c451; --todo:#7c869b;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:var(--sans);line-height:1.55;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 20px 64px}
+  h1{font-size:26px;margin:0 0 4px;letter-spacing:.2px}
+  .sub{color:var(--mut);font-size:14px;margin-bottom:8px}
+  .tag{display:inline-block;font-size:12px;color:var(--mut);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;margin:2px 4px 2px 0}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.12em;color:var(--acc);
+    margin:34px 0 12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+  .grid{display:grid;gap:10px}
+  .layers{grid-template-columns:1fr}
+  .layer{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+    display:flex;gap:14px;align-items:flex-start}
+  .layer .ly-t{font-weight:650;font-size:14px;min-width:130px}
+  .layer .ly-d{color:var(--mut);font-size:13px}
+  .mods{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--line);
+    border-radius:7px;padding:3px 8px}
+  .chip.ok{border-color:#23613f;color:#bff3da}
+  .arrow{color:var(--todo);text-align:center;font-size:18px;margin:-2px 0}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+  td.k{font-family:var(--mono);white-space:nowrap}
+  .st{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
+  .st.done{background:rgba(70,211,154,.14);color:var(--ok)}
+  .st.partial{background:rgba(245,196,81,.14);color:var(--warn)}
+  .st.todo{background:rgba(124,134,155,.16);color:var(--todo)}
+  .metric{font-family:var(--mono);color:var(--ok)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:720px){.two{grid-template-columns:1fr}.layer{flex-direction:column;gap:4px}.layer .ly-t{min-width:0}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h3{margin:0 0 8px;font-size:14px}
+  ul{margin:6px 0;padding-left:18px}li{margin:3px 0;font-size:13px;color:var(--txt)}
+  li .m{color:var(--mut)}
+  .foot{color:var(--todo);font-size:12px;margin-top:30px;border-top:1px solid var(--line);padding-top:12px}
+  code{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>poker-solver — アーキテクチャと進捗</h1>
+  <div class="sub">軽量・ローカル完結の GTO 学習/振り返りツール（Rust）。6max 100bb キャッシュ、ポストフロップは常にヘッズアップ。</div>
+  <div>
+    <span class="tag">Rust / Edition 2024</span>
+    <span class="tag">vectorized CFR+</span>
+    <span class="tag">絞って保存＋再ソルブ</span>
+    <span class="tag">全55テスト緑 / clippy 0 / fmt clean</span>
+  </div>
+
+  <h2>レイヤー構成（下＝基盤、上＝プロダクト）</h2>
+  <div class="grid layers">
+    <div class="layer"><div class="ly-t">プロダクト層 <span class="st todo">未着手</span></div>
+      <div class="ly-d">準リアルタイム振り返り（HH取込→自動リプレイ→ドリル）、トレーナー、集合分析、ノード固定、バンチングON/OFF、レンジ表UI(egui)
+        <div class="mods"><span class="chip">egui</span><span class="chip">HHパーサ</span><span class="chip">trainer</span><span class="chip">storage(int8+zstd+mmap)</span></div></div></div>
+    <div class="arrow">▲ backed-up EV / 戦略保存</div>
+    <div class="layer"><div class="ly-t">プリフロップ <span class="st partial">エンジン検証済</span></div>
+      <div class="ly-d">169クラス vectorized CFR+。オールインエクイティ終端は検証済（push/fold）。100bbフルツリー＋postflop EV接続は次段
+        <div class="mods"><span class="chip ok">preflop.rs</span><span class="chip">MCエクイティ</span></div></div></div>
+    <div class="arrow">▲ チャンス（ターン/リバー配布）で後退帰納</div>
+    <div class="layer"><div class="ly-t">ポストフロップ <span class="st done">完成</span></div>
+      <div class="ly-d">レンジ対レンジ vectorized CFR+。river→turn→flop を joint tree で厳密解。チャンス並列・O(n)ショーダウン
+        <div class="mods"><span class="chip ok">river.rs</span><span class="chip ok">turn.rs</span><span class="chip ok">flop.rs</span><span class="chip ok">betting.rs</span><span class="chip ok">showdown.rs</span></div></div></div>
+    <div class="arrow">▲ 抽象化（同型でブループリント圧縮 / bucketingで単発高速化）</div>
+    <div class="layer"><div class="ly-t">抽象化 <span class="st done">基盤完成</span></div>
+      <div class="ly-d">スート同型（フロップ22100→1755）、強度バケッティング＋精度実測ハーネス
+        <div class="mods"><span class="chip ok">iso.rs</span><span class="chip ok">bucket.rs</span></div></div></div>
+    <div class="arrow">▲</div>
+    <div class="layer"><div class="ly-t">基盤 <span class="st done">完成</span></div>
+      <div class="ly-d">カード型・169ハンド・7枚評価器・全ボードエクイティ・CFRコア（Kuhn検証）
+        <div class="mods"><span class="chip ok">card.rs</span><span class="chip ok">hand.rs</span><span class="chip ok">eval.rs</span><span class="chip ok">equity.rs</span><span class="chip ok">cfr.rs</span></div></div></div>
+  </div>
+
+  <h2>コンポーネント状況と検証</h2>
+  <table>
+    <thead><tr><th>モジュール</th><th>役割</th><th>検証（ground truth）</th><th>状態</th></tr></thead>
+    <tbody>
+      <tr><td class="k">card / hand</td><td>カード型・169スタート</td><td>169種・1326コンボ</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">eval</td><td>7枚ハンド評価器</td><td>全9カテゴリ・役順序・ホイール・キッカー</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">equity</td><td>全ボード厳密エクイティ</td><td><span class="metric">AA vs KK=0.8264</span> / AKs vs QQ=0.466</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">cfr</td><td>汎用スカラーCFR（基準）</td><td>Kuhn <span class="metric">value=-1/18</span> / expl=4e-4</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">river</td><td>vectorized CFR+（固定ボード）</td><td>スカラーと一致 <span class="metric">2.50000 vs 2.49989</span></td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">turn</td><td>+リバー配布チャンス・並列</td><td>強制CD = pot×1枚エクイティ <span class="metric">±1e-9</span></td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">flop</td><td>+2段チャンス・並列</td><td>強制CD = pot×2枚エクイティ <span class="metric">±1e-9</span></td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">iso</td><td>スート同型カノニカル化</td><td>1枚13 / 2枚169 / <span class="metric">フロップ1755</span> / 同型フロップ同値</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">bucket</td><td>強度バケット＋精度実測</td><td>k掃引で expl/アクション変化を計測</td><td><span class="st done">完成</span></td></tr>
+      <tr><td class="k">preflop</td><td>プリフロCFR（push/fold）</td><td><span class="metric">expl=0</span> / 8bb 62.6% &gt; 16bb 43.7% ジャム</td><td><span class="st partial">エンジン検証済</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>主要な最適化（実測）</h2>
+  <div class="two">
+    <div class="card"><h3>速度</h3>
+      <ul>
+        <li>O(n) ショーダウン（ソート＋ブロッカー除去）：フルレンジ river <span class="metric">1.09ms/反復</span></li>
+        <li>alternating CFR+：exploitability <span class="metric">0.012 → 0.000086</span></li>
+        <li>チャンス並列（std::thread）：turn フルレンジ <span class="metric">9.48ms/反復（約5倍）</span></li>
+        <li>フロップ列挙同型：ブループリント <span class="metric">12.6倍</span>削減（22100→1755）</li>
+      </ul></div>
+    <div class="card"><h3>bucketing 精度（river・1スポット実測）</h3>
+      <ul>
+        <li>k=1：expl <span class="metric">20.4% pot</span> / アクション変化 42%</li>
+        <li>k=16：expl 0.36% pot / 変化 8.3%</li>
+        <li>k=64：expl <span class="metric">0.16% pot</span> / 変化 3.6%</li>
+        <li class="m">→ EVロスは小さくできるが、ブロッカー依存コンボは数%変わる。境界はbucket・手元は厳密が方針</li>
+      </ul></div>
+  </div>
+
+  <h2>確定した設計判断</h2>
+  <div class="two">
+    <div class="card"><h3>ベット木</h3>
+      <ul>
+        <li>オープン 2.5bb 固定</li>
+        <li>リレイズ = 直前×(OOP 4倍 / IP 3倍)：3bet 7.5/10、4bet 30 を相対で再現</li>
+        <li>commit：コール後 SPR≤1 で all-in にスナップ（5bet 自動 all-in）</li>
+        <li>ポストフロップ：50% / 100% / all-in</li>
+      </ul></div>
+    <div class="card"><h3>アーキテクチャ</h3>
+      <ul>
+        <li>1326コンボ＋カード除去（ブロッカー反映）</li>
+        <li>保存は flop まで、turn/river は再ソルブ（全保存は数百GB〜TB）</li>
+        <li>境界は bucketing、ユーザーが見る局面は厳密再ソルブ</li>
+        <li>バンチングはチャンス重み w(c) で一次近似（ボード更新も捕捉）</li>
+      </ul></div>
+  </div>
+
+  <h2>残作業（ロードマップ）</h2>
+  <table>
+    <tbody>
+      <tr><td class="k">プリフロ接続</td><td>100bbフルツリー（open/3bet/4bet/5bet）＋「フロップを見る」終端へ postflop backed-up EV を接続（後退帰納の不動点）</td><td><span class="st todo">次</span></td></tr>
+      <tr><td class="k">ブループリント全解</td><td>1755カノニカルフロップ×ポジション対決をオフライン解 → flop戦略＋境界CFVを保存</td><td><span class="st todo">予定</span></td></tr>
+      <tr><td class="k">保存層</td><td>int8量子化＋zstd＋mmap、カノニカルボード索引</td><td><span class="st todo">予定</span></td></tr>
+      <tr><td class="k">UI / 勉強機能</td><td>egui レンジ表、トレーナー/ドリル、集合分析、ノード固定、バンチングON/OFF差分</td><td><span class="st todo">予定</span></td></tr>
+      <tr><td class="k">HH取込</td><td>ハンドヒストリー→自動リプレイ→リークファインダー（主動線）</td><td><span class="st todo">予定</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="foot">solver-core クレート / 55テスト・clippy(pedantic)0・fmt clean。共有：betting・showdown・bucket・iso・vcfr。次は「プリフロ接続」。</div>
+
+</div>
+</body>
+</html>

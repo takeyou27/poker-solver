@@ -1,0 +1,26 @@
+/target
+**/*.rs.bk
+# フロントエンド／ツールチェーンのローカル生成物（消さなくてよい・追跡しないだけ）
+web/node_modules
+web/dist
+/.npmcache
+/.npmcache2
+/.cargohome
+# バイナリを含むアプリなので Cargo.lock はコミットする（ignore しない）。
+
+# 事前計算ブループリント（precompute で生成・サイズ大）
+flop_blueprint.bin
+flop_blueprint.bin.tmp
+flop_*.bin
+flop_*.bin.tmp
+
+# 配布物・ログ・OS/ツールのローカル生成物
+poker-solver-dist*/
+poker-solver-linux*/
+poker-solver-dist*.zip
+poker-solver-linux*.tar.gz
+*.log
+.DS_Store
+**/.DS_Store
+.npmrc
+.claude/

@@ -1,0 +1,38 @@
+# ワークスペース・ルート（仮想マニフェスト）。
+# ロードマップに沿ってクレートを追加していく:
+#   solver-core … 型・CFRエンジン・ゲーム木（まずプリフロ）
+#   solver-cli  … 動作確認用の薄いバイナリ
+# 後段で evaluator / iso / storage / ui(egui) / hh(パーサ) を crates/ に追加予定。
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["Yuma Takeuchi <yuma.takeuchi@septeni.co.jp>"]
+repository = ""
+
+# クレート間の内部依存・外部依存はここで一元管理（バージョン統一のため）。
+[workspace.dependencies]
+solver-core = { path = "crates/solver-core" }
+
+# Lints をワークスペース横断で統一。各クレートは `[lints] workspace = true` で取り込む。
+[workspace.lints.rust]
+unsafe_code = "warn"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# CFR は計算量が支配的なため、開発ビルドでも依存クレートは最適化しておく。
+[profile.dev.package."*"]
+opt-level = 3
+
+# 配布用リリースは単一バイナリ・高速実行を狙う。
+[profile.release]
+lto = "thin"
+codegen-units = 1
